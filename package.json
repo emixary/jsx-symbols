@@ -3,9 +3,13 @@
   "displayName": "jsx-symbols",
   "author": "emixary",
   "description": "a vscode extension that adds jsx html tag in vscode symbol list",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "engines": {
     "vscode": "^1.108.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:emixary/jsx-symbols.git"
   },
   "categories": [
     "Other"
@@ -35,7 +39,6 @@
     "typescript-eslint": "^8.52.0"
   },
   "dependencies": {
-    "@babel/parser": "^7.28.6",
-    "@babel/traverse": "^7.28.6"
+    "oxc-parser": "^0.111.0"
   }
 }

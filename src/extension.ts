@@ -1,6 +1,18 @@
 import * as vscode from 'vscode';
-const parser = require("@babel/parser");
-const traverse = require("@babel/traverse").default;
+const { parseSync } = require('oxc-parser')
+
+interface Location {
+  line: number;
+  column: number;
+}
+
+interface Tag {
+  loc: {
+    start: Location,
+    end: Location
+  },
+  name: string;
+}
 
 class FooDocumentSymbolProvider {
   provideDocumentSymbols(document: any, token: any) {
@@ -8,7 +20,7 @@ class FooDocumentSymbolProvider {
     const text = document.getText();
     const tags = getJSXTags(text)
     tags.forEach(tag => {
-      const loc = tag.position
+      const loc = tag.loc
       if (loc) {
         const start = new vscode.Position(loc.start.line - 1, loc.start.column);
         const end = new vscode.Position(
@@ -44,34 +56,50 @@ export function activate(context: vscode.ExtensionContext) {
   )
 }
 
-function getJSXTags(code: string) {
-  const ast = parser.parse(code, {
+function getJSXTags(code: string): Tag[] {
+  const ast = parseSync('inline.jsx', code, {
     sourceType: "module",
-    plugins: ["typescript", "jsx"],
-  });
+    lang: 'jsx'
+  }); 
+  function getLoc(index) {
+    const lines = code.slice(0, index).split(/\r?\n/);
+    const line = lines.length;
+    const column = lines[lines.length - 1].length;
+    return { line, column };
+  }
 
-  const tags: any[] = [];
+  let tags: Tag[]= []
+  function walk(node) {
+    if (!node || typeof node !== "object") return;
 
-  traverse(ast, {
-    JSXOpeningElement(path) {
-      console.log('path: ', path);
-      const nameNode = path.node.name;
-      const position = path.node.loc?.start
-      console.log(position.line -1, position.column)
-
+    // 检查是否为 JSXOpeningElement
+    if (node.type === "JSXOpeningElement") {
+      const nameNode = node.name;
       let tagName;
-      if (nameNode.type === "JSXIdentifier") {
-        tagName = nameNode.name;
-      } else if (nameNode.type === "JSXMemberExpression") {
-        let obj = nameNode.object.name;
-        let prop = nameNode.property.name;
-        tagName = `${obj}.${prop}`;
-      }
-      tags.push({ name: tagName, position: path.node.loc })
-    },
-  });
+      if (nameNode.type === "JSXIdentifier") tagName = nameNode.name;
+      else if (nameNode.type === "JSXMemberExpression")
+        tagName = `${nameNode.object.name}.${nameNode.property.name}`;
+      else tagName = "<unknown>";
+      const { start, end } = node;
+      const locStart = getLoc(start);
+      const locEnd = getLoc(end);
+      tags.push({
+        name: tagName,
+        loc: {
+          start: locStart,
+          end: locEnd
+        },
+      })
+    }
 
-  return tags;
+    for (const key in node) {
+      const val = node[key];
+      if (Array.isArray(val)) val.forEach((v) => walk(v));
+      else walk(val);
+    }
+  }
+  walk(ast)
+  return tags
 }
 
 
