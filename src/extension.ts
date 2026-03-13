@@ -59,7 +59,7 @@ export function activate(context: vscode.ExtensionContext) {
 function getJSXTags(code: string): Tag[] {
   const ast = parseSync('inline.jsx', code, {
     sourceType: "module",
-    lang: 'jsx'
+    lang: 'tsx'
   }); 
   function getLoc(index) {
     const lines = code.slice(0, index).split(/\r?\n/);
